@@ -1,6 +1,7 @@
 using System.Globalization;
 using KyoshinMonitorLib;
 using KyoshinMonitorLib.SkiaImages;
+using KyoshinMonitorLib.UrlGenerator;
 
 Console.WriteLine("[KYOSHIN] process starting");
 
@@ -15,7 +16,7 @@ if (!File.Exists(mpkPath))
     throw new FileNotFoundException("ShindoObsPoints.mpk.lz4 が見つかりません", mpkPath);
 
 Console.WriteLine($"[KYOSHIN] MPK found: {mpkPath}");
-var observationPoints = ObservationPoint.LoadFromMpk(mpkPath, usingLz4: true);
+var observationPoints = ObservationPoint.LoadFromMpk(mpkPath, true);
 Console.WriteLine($"[KYOSHIN] observation points loaded: {observationPoints.Count()}");
 var api = new WebApi();
 
@@ -55,9 +56,12 @@ _ = Task.Run(async () =>
         {
             var targetTime = DateTime.SpecifyKind(DateTime.UtcNow.AddHours(9).AddSeconds(-2), DateTimeKind.Unspecified);
             Console.WriteLine($"[KYOSHIN] requesting image time {targetTime:yyyyMMddHHmmss}");
-            var results = await api.ParseScaleFromParameterAsync(observationPoints, targetTime, RealtimeDataType.Shindo, false);
+            var parseResult = await api.ParseScaleFromParameterAsync(observationPoints, targetTime, RealtimeDataType.Shindo, false);
+            if (parseResult.Data == null)
+                throw new Exception($"強震モニタ画像の取得・解析に失敗しました (HTTP {(int)parseResult.StatusCode})");
+
             var stations = new List<object>();
-            foreach (var item in results)
+            foreach (var item in parseResult.Data)
             {
                 var point = item.ObservationPoint;
                 if (point == null || point.IsSuspended || point.Point == null) continue;
