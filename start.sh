@@ -1,62 +1,55 @@
 #!/bin/sh
 set -u
 
-echo "[BOOT] Container start"
-echo "[BOOT] Current directory: $(pwd)"
-echo "[BOOT] Checking worker files"
+cd /app
+echo "[BOOT] Container start: $(date -Iseconds)"
+echo "[BOOT] Worker directory:"
 ls -la /app/worker || true
 
-if [ ! -f /app/worker/KyoshinPrivateWorker.dll ]; then
-  echo "[BOOT][ERROR] /app/worker/KyoshinPrivateWorker.dll not found"
-  echo "[BOOT] Files under /app:"
-  find /app -maxdepth 3 -type f -print 2>/dev/null || true
+WORKER_DLL=/app/worker/KyoshinPrivateWorker.dll
+if [ ! -f "$WORKER_DLL" ]; then
+  echo "[BOOT][FATAL] Worker DLL missing: $WORKER_DLL"
   exit 1
 fi
 
-echo "[BOOT] Starting .NET worker"
-dotnet /app/worker/KyoshinPrivateWorker.dll &
+echo "[BOOT] Launching .NET worker"
+dotnet "$WORKER_DLL" &
 WORKER_PID=$!
-echo "[BOOT] .NET worker PID=$WORKER_PID"
+echo "[BOOT] Worker PID=$WORKER_PID"
 
-# Wait up to 30 seconds for the private worker's health endpoint.
-i=0
-while [ "$i" -lt 30 ]; do
+cleanup() {
+  echo "[BOOT] Stopping processes"
+  [ -n "${NODE_PID:-}" ] && kill "$NODE_PID" 2>/dev/null || true
+  kill "$WORKER_PID" 2>/dev/null || true
+}
+trap cleanup INT TERM EXIT
+
+n=0
+while [ "$n" -lt 45 ]; do
   if ! kill -0 "$WORKER_PID" 2>/dev/null; then
-    echo "[BOOT][ERROR] .NET worker exited during startup"
+    echo "[BOOT][FATAL] .NET worker stopped before health check"
     wait "$WORKER_PID"
-    WORKER_EXIT=$?
-    echo "[BOOT][ERROR] .NET worker exit code=$WORKER_EXIT"
-    exit "$WORKER_EXIT"
+    code=$?
+    echo "[BOOT][FATAL] .NET exit code=$code"
+    exit 1
   fi
-
   if curl -fsS http://127.0.0.1:3100/health >/dev/null 2>&1; then
-    echo "[BOOT] .NET worker health check passed"
+    echo "[BOOT] Worker health check OK"
     break
   fi
-
-  i=$((i + 1))
+  n=$((n + 1))
   sleep 1
 done
 
-if [ "$i" -ge 30 ]; then
-  echo "[BOOT][ERROR] .NET worker did not become healthy within 30 seconds"
-  kill "$WORKER_PID" 2>/dev/null || true
-  wait "$WORKER_PID" || true
+if [ "$n" -ge 45 ]; then
+  echo "[BOOT][FATAL] Worker health check timed out"
   exit 1
 fi
 
-echo "[BOOT] Starting Node.js server"
+echo "[BOOT] Launching Node.js server"
 node /app/server.js &
 NODE_PID=$!
-echo "[BOOT] Node.js PID=$NODE_PID"
-
-shutdown() {
-  echo "[BOOT] Shutting down"
-  kill "$NODE_PID" "$WORKER_PID" 2>/dev/null || true
-}
-trap shutdown INT TERM EXIT
-
 wait "$NODE_PID"
-NODE_EXIT=$?
-echo "[BOOT] Node.js exited with code=$NODE_EXIT"
-exit "$NODE_EXIT"
+code=$?
+echo "[BOOT] Node.js exit code=$code"
+exit "$code"
