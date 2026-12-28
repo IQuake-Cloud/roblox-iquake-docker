@@ -4,10 +4,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="KyoshinMonitorLib" Version="0.4.6.1" />
     <PackageReference Include="KyoshinMonitorLib.SkiaImages" Version="0.4.6" />
+
+    <!-- Linux native SkiaSharp runtime required by Render's Linux container. -->
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.9" />
   </ItemGroup>
+
   <ItemGroup>
     <Content Include="ShindoObsPoints.mpk.lz4" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
