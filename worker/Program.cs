@@ -65,14 +65,15 @@ _ = Task.Run(async () =>
             {
                 var point = item.ObservationPoint;
                 if (point == null || point.IsSuspended || point.Point == null) continue;
-                var intensity = item.GetResultToIntensity();
-                if (!double.IsFinite(intensity) || intensity < -2 || intensity > 8) continue;
+                var intensityValue = item.GetResultToIntensity();
+                if (intensityValue is not double intensity ||
+                    !double.IsFinite(intensity) || intensity < -2 || intensity > 8) continue;
                 stations.Add(new
                 {
                     network = point.Type.ToString(), code = point.Code, intensity,
                     name = point.Name, region = point.Region,
                     latitude = point.Location.Latitude, longitude = point.Location.Longitude,
-                    pixelX = point.Point.X, pixelY = point.Point.Y
+                    pixelX = point.Point.Value.X, pixelY = point.Point.Value.Y
                 });
             }
             var now = DateTimeOffset.Now;
