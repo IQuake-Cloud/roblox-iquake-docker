@@ -23,7 +23,7 @@ if (!File.Exists(mpkPath))
         mpkPath);
 }
 
-var observationPoints = ObservationPoint.LoadFromMpk(mpkPath, usingLz4: true);
+var observationPoints = ObservationPoint.LoadFromMpk(mpkPath, useLz4: true);
 var api = new WebApi();
 
 var latestLock = new object();
