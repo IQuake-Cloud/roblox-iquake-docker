@@ -31,37 +31,38 @@ process.on('unhandledRejection', (reason) => {
 });
 
 // ==========================================
-// 1. 16:9 広範囲マップ座標変換
+// 1. 地図データと共通の座標変換
 // ==========================================
-const MIN_LAT = 20.0;
-const MAX_LAT = 50.0;
-const MIN_LNG = 118.0;
-const MAX_LNG = 150.0;
-const VIEWPORT_ASPECT = 16 / 9;
+// convert.js でポリゴンを変換したときの BOUNDS と必ず一致させる。
+// x は西から東、y は北から南へ 0～1 の範囲で正規化する。
+const MAP_BOUNDS = {
+    minLon: 122.93365306084013,
+    maxLon: 153.98684416302774,
+    minLat: 20.422746413816014,
+    maxLat: 45.55724341395245,
+};
 
 function convertLatLonToPosition(lat, lon) {
     const nLat = Number(lat);
     const nLon = Number(lon);
+
     if (!Number.isFinite(nLat) || !Number.isFinite(nLon)) {
         return null;
     }
 
-    const latSpan = MAX_LAT - MIN_LAT;
-    const lonSpan = MAX_LNG - MIN_LNG;
-    const centerLat = (MIN_LAT + MAX_LAT) / 2;
+    const lonSpan = MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon;
+    const latSpan = MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat;
 
-    const cosRatio = Math.cos((nLat * Math.PI) / 180) / Math.cos((centerLat * Math.PI) / 180);
-    const aspectRatioFix = (latSpan / lonSpan) * (1 / VIEWPORT_ASPECT);
+    if (lonSpan <= 0 || latSpan <= 0) {
+        return null;
+    }
 
-    const normX = (nLon - MIN_LNG) / lonSpan;
-    const normY = 1.0 - (nLat - MIN_LAT) / latSpan;
-
-    const x = 0.5 + (normX - 0.5) * cosRatio * aspectRatioFix;
-    const y = 0.5 + (normY - 0.5);
+    const x = (nLon - MAP_BOUNDS.minLon) / lonSpan;
+    const y = 1 - (nLat - MAP_BOUNDS.minLat) / latSpan;
 
     return {
-        x: Math.max(0.01, Math.min(0.99, parseFloat(x.toFixed(4)))),
-        y: Math.max(0.01, Math.min(0.99, parseFloat(y.toFixed(4)))),
+        x: Math.max(0, Math.min(1, Number(x.toFixed(6)))),
+        y: Math.max(0, Math.min(1, Number(y.toFixed(6)))),
     };
 }
 
